@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>냉장고 재료 인식</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero">
+        <p class="eyebrow">Step 1 MVP</p>
+        <h1>냉장고 사진에서 재료를 인식합니다</h1>
+        <p>
+          냉장고 사진을 업로드하면 OpenRouter의
+          <strong>google/gemma-4-26b-a4b-it:free</strong> 모델로 식재료 후보를 추출합니다.
+        </p>
+      </section>
+
+      <section class="panel">
+        <div class="upload-grid">
+          <div>
+            <label class="file-drop" for="imageInput">
+              <span>이미지 선택</span>
+              <small>jpg, jpeg, png, webp / 최대 10MB</small>
+            </label>
+            <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" />
+
+            <div class="actions">
+              <button id="analyzeButton" type="button" disabled>재료 인식하기</button>
+              <button id="resetButton" type="button" class="secondary">초기화</button>
+            </div>
+
+            <p id="statusMessage" class="status" role="status"></p>
+          </div>
+
+          <div class="preview-card">
+            <img id="previewImage" alt="업로드한 냉장고 이미지 미리보기" hidden />
+            <p id="previewPlaceholder">이미지를 선택하면 미리보기가 표시됩니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel result-panel">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">Analysis Result</p>
+            <h2>인식된 재료</h2>
+          </div>
+          <button id="addIngredientButton" type="button" class="secondary">재료 추가</button>
+        </div>
+
+        <div id="ingredientList" class="ingredient-list"></div>
+
+        <label class="field">
+          <span>불확실한 항목</span>
+          <textarea id="uncertainItems" rows="2" placeholder="예: 흐릿하게 보이는 녹색 채소"></textarea>
+        </label>
+
+        <label class="field">
+          <span>분석 메모</span>
+          <textarea id="notes" rows="3" placeholder="모델 분석 메모가 여기에 표시됩니다."></textarea>
+        </label>
+
+        <details class="handoff">
+          <summary>2단계 전달용 JSON 보기</summary>
+          <pre id="handoffJson">{}</pre>
+        </details>
+      </section>
+
+      <section class="panel recipe-panel">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">Step 2 MVP</p>
+            <h2>재료 기반 레시피 추천</h2>
+          </div>
+          <button id="generateRecipesButton" type="button">레시피 생성하기</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>식사 유형</span>
+            <select id="mealType">
+              <option value="dinner">저녁</option>
+              <option value="breakfast">아침</option>
+              <option value="lunch">점심</option>
+              <option value="snack">간식</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>최대 조리 시간</span>
+            <select id="maxCookTimeMinutes">
+              <option value="10">10분 이하</option>
+              <option value="20" selected>20분 이하</option>
+              <option value="30">30분 이하</option>
+              <option value="">상관없음</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>난이도</span>
+            <select id="difficulty">
+              <option value="easy">쉬움</option>
+              <option value="normal" selected>보통</option>
+              <option value="challenge">도전</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>식단 조건</span>
+            <input id="dietaryOptions" type="text" placeholder="예: 고단백, 저칼로리" />
+          </label>
+          <label class="field full-width">
+            <span>제외 재료</span>
+            <input id="excludedIngredients" type="text" placeholder="예: 땅콩, 고수, 매운 양념" />
+          </label>
+        </div>
+
+        <p id="recipeStatusMessage" class="status" role="status"></p>
+        <div id="recipeList" class="recipe-list"></div>
+      </section>
+    </main>
+
+    <template id="ingredientTemplate">
+      <article class="ingredient-card">
+        <div class="card-header">
+          <strong class="card-title">재료</strong>
+          <button type="button" class="danger remove-button">삭제</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>영문 이름</span>
+            <input data-field="name" type="text" placeholder="egg" />
+          </label>
+          <label class="field">
+            <span>한글 표시명</span>
+            <input data-field="displayNameKo" type="text" placeholder="달걀" />
+          </label>
+          <label class="field">
+            <span>추정 수량</span>
+            <input data-field="quantityEstimate" type="text" placeholder="6개" />
+          </label>
+          <label class="field">
+            <span>확신도</span>
+            <input data-field="confidence" type="number" min="0" max="1" step="0.01" />
+          </label>
+          <label class="field">
+            <span>신선도 단서</span>
+            <input data-field="freshnessHint" type="text" placeholder="정상으로 보임" />
+          </label>
+          <label class="field">
+            <span>보관 위치</span>
+            <input data-field="locationHint" type="text" placeholder="문쪽 선반" />
+          </label>
+        </div>
+      </article>
+    </template>
+
+    <template id="recipeTemplate">
+      <article class="recipe-card">
+        <div class="card-header">
+          <div>
+            <h3 class="recipe-title">레시피</h3>
+            <p class="recipe-summary"></p>
+          </div>
+          <span class="recipe-meta"></span>
+        </div>
+        <div class="recipe-tags">
+          <div>
+            <strong>보유 재료</strong>
+            <p data-field="availableIngredients"></p>
+          </div>
+          <div>
+            <strong>부족 재료</strong>
+            <p data-field="missingIngredients"></p>
+          </div>
+        </div>
+        <details open>
+          <summary>조리법 보기</summary>
+          <ol data-field="steps"></ol>
+          <div data-field="substitutionsBlock" class="recipe-extra"></div>
+          <div data-field="tipsBlock" class="recipe-extra"></div>
+        </details>
+      </article>
+    </template>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
